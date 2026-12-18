@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Pictures</title>
+<style>
+:root{--bg:#f3efe9;--surface:#fffdf9;--text:#292019;--dim:#7d7163;--accent:#b45309;--border:#e3d9cb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 14px 40px}
+h1{font-family:Georgia,serif;font-size:34px;margin:8px 0 2px}.sub{color:var(--dim);margin:0 0 18px}
+#lock{max-width:380px;margin:12vh auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;text-align:center}
+#lock input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:16px;margin:12px 0}
+#lock button,.tab{padding:10px 20px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:15px}
+#lock button{background:var(--accent);color:#fff;font-weight:700;border:0;width:100%}
+#err{color:#e07a6a;min-height:20px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.tab.on{background:var(--accent);color:#fff;font-weight:700;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grid figure{margin:0;cursor:pointer}.grid img{width:100%;height:170px;object-fit:cover;border-radius:10px;display:block;background:var(--surface)}
+.grid figcaption{color:var(--dim);font-size:12px;padding:4px 2px}
+#light{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+#light img{max-width:96vw;max-height:86vh;border-radius:8px}
+#light .bar{color:#ddd;margin-top:10px;display:flex;gap:18px;align-items:center}
+#light button{background:none;border:0;color:#fff;font-size:26px;cursor:pointer}
+.hidden{display:none}
+</style></head><body>
+<div id="lock"><h1>My Pictures</h1><p class="sub">Enter the password to view.</p>
+<form id="lockform"><input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+<button type="submit">Unlock</button><p id="err"></p></form></div>
+<div id="app" class="wrap hidden"><h1>My Pictures</h1><p class="sub" id="counts"></p>
+<div class="tabs" id="tabs"></div><div class="grid" id="grid"></div></div>
+<div id="light"><img id="lightimg"><div class="bar"><button id="prev">&#8249;</button><span id="lightcap"></span><button id="next">&#8250;</button><button id="close">&#10005;</button></div></div>
+<script>const META={"salt": "yOhcAjNlz25oIzGEjNd8Uw==", "iter": 310000, "chunks": 5};</script>
+<script src="data1.js"></script>
+<script src="data2.js"></script>
+<script src="data3.js"></script>
+<script src="data4.js"></script>
+<script src="data5.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+function b64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+let PHOTOS=[],view=[],idx=0,album='all';
+async function unlock(pw){
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(META.salt),iterations:META.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ let all=[];
+ for(const ch of window.__CHUNKS){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(ch.iv)},key,b64(ch.data));
+  const stream=new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'));
+  all=all.concat(JSON.parse(await new Response(stream).text()));
+ }
+ return all;
+}
+function render(){
+ const albums=[['all','All Photos'],['thanksgiving','Thanksgiving'],['florida','Florida Trip']];
+ $('#tabs').innerHTML=albums.map(([k,label])=>`<button class="tab ${album===k?'on':''}" data-a="${k}">${label} (${k==='all'?PHOTOS.length:PHOTOS.filter(p=>p.album===k).length})</button>`).join('');
+ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{album=b.dataset.a;render()});
+ view=album==='all'?PHOTOS:PHOTOS.filter(p=>p.album===album);
+ $('#counts').textContent=PHOTOS.filter(p=>p.album==='thanksgiving').length+' Thanksgiving · '+PHOTOS.filter(p=>p.album==='florida').length+' Florida Trip';
+ $('#grid').innerHTML=view.map((p,i)=>`<figure data-i="${i}"><img loading="lazy" src="${p.src}"><figcaption>${p.date||''}</figcaption></figure>`).join('');
+ document.querySelectorAll('#grid figure').forEach(f=>f.onclick=()=>show(+f.dataset.i));
+}
+function show(i){idx=(i+view.length)%view.length;$('#lightimg').src=view[idx].src;$('#lightcap').textContent=(view[idx].album==='thanksgiving'?'Thanksgiving':'Florida Trip')+' · '+(view[idx].date||'');$('#light').style.display='flex'}
+$('#close').onclick=()=>$('#light').style.display='none';
+$('#prev').onclick=()=>show(idx-1);$('#next').onclick=()=>show(idx+1);
+$('#light').onclick=e=>{if(e.target.id==='light')$('#light').style.display='none'};
+document.addEventListener('keydown',e=>{if($('#light').style.display!=='flex')return;if(e.key==='Escape')$('#light').style.display='none';if(e.key==='ArrowLeft')show(idx-1);if(e.key==='ArrowRight')show(idx+1)});
+$('#lockform').onsubmit=async e=>{e.preventDefault();$('#err').textContent='Unlocking…';
+ try{PHOTOS=await unlock($('#pw').value);$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');render();}
+ catch(_){$('#err').textContent='Wrong password.'}};
+</script>
+<!-- Real view counter (GitHub copy only) -->
+<p id="view-counter" style="text-align:center;font-size:12px;color:#888;margin:24px 0 8px;">Views: <span id="view-count">&hellip;</span></p>
+<script>
+(function(){var el=document.getElementById('view-count');if(!el)return;var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);fetch('https://countapi.mileshilliard.com/api/v1/hit/ejyoungr-hash-my-pictures',{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);el.textContent=Number(d.value).toLocaleString()}).catch(function(){clearTimeout(t);el.textContent='\u2013'})})();
+</script>
+</body></html>

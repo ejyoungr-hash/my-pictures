@@ -27,12 +27,14 @@ h1{font-family:Georgia,serif;font-size:34px;margin:8px 0 2px}.sub{color:var(--di
 <div id="app" class="wrap hidden"><h1>My Pictures</h1><p class="sub" id="counts"></p>
 <div class="tabs" id="tabs"></div><div class="grid" id="grid"></div></div>
 <div id="light"><img id="lightimg"><div class="bar"><button id="prev">&#8249;</button><span id="lightcap"></span><button id="next">&#8250;</button><button id="close">&#10005;</button></div></div>
-<script>const META={"salt": "yOhcAjNlz25oIzGEjNd8Uw==", "iter": 310000, "chunks": 5};</script>
+<script>const META={"salt":"0vsHKCHkhftt6yYujpjVPg==","iter":310000,"chunks":7};</script>
 <script src="data1.js"></script>
 <script src="data2.js"></script>
 <script src="data3.js"></script>
 <script src="data4.js"></script>
 <script src="data5.js"></script>
+<script src="data6.js"></script>
+<script src="data7.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 function b64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
@@ -49,15 +51,15 @@ async function unlock(pw){
  return all;
 }
 function render(){
- const albums=[['all','All Photos'],['thanksgiving','Thanksgiving'],['florida','Florida Trip']];
+ const albums=[['all','All Photos'],['florida','Florida Trip']];
  $('#tabs').innerHTML=albums.map(([k,label])=>`<button class="tab ${album===k?'on':''}" data-a="${k}">${label} (${k==='all'?PHOTOS.length:PHOTOS.filter(p=>p.album===k).length})</button>`).join('');
  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{album=b.dataset.a;render()});
  view=album==='all'?PHOTOS:PHOTOS.filter(p=>p.album===album);
- $('#counts').textContent=PHOTOS.filter(p=>p.album==='thanksgiving').length+' Thanksgiving · '+PHOTOS.filter(p=>p.album==='florida').length+' Florida Trip';
+ $('#counts').textContent=PHOTOS.filter(p=>p.album==='florida').length+' Florida Trip';
  $('#grid').innerHTML=view.map((p,i)=>`<figure data-i="${i}"><img loading="lazy" src="${p.src}"><figcaption>${p.date||''}</figcaption></figure>`).join('');
  document.querySelectorAll('#grid figure').forEach(f=>f.onclick=()=>show(+f.dataset.i));
 }
-function show(i){idx=(i+view.length)%view.length;$('#lightimg').src=view[idx].src;$('#lightcap').textContent=(view[idx].album==='thanksgiving'?'Thanksgiving':'Florida Trip')+' · '+(view[idx].date||'');$('#light').style.display='flex'}
+function show(i){idx=(i+view.length)%view.length;$('#lightimg').src=view[idx].src;$('#lightcap').textContent='Florida Trip'+' · '+(view[idx].date||'');$('#light').style.display='flex'}
 $('#close').onclick=()=>$('#light').style.display='none';
 $('#prev').onclick=()=>show(idx-1);$('#next').onclick=()=>show(idx+1);
 $('#light').onclick=e=>{if(e.target.id==='light')$('#light').style.display='none'};
